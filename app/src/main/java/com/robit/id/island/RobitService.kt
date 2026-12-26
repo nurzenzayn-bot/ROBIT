@@ -268,6 +268,7 @@ class RobitService : Service() {
                 }
             } else {
                 if (chargingShown) nm.cancel(RobitNotifications.ID_CHARGING)
+                IslandDismissStore.clear(RobitNotifications.ID_CHARGING)
                 chargingShown = false
                 lastChargingSig = ""
                 lastChargingLevel = -1
@@ -287,6 +288,7 @@ class RobitService : Service() {
                 }
             } else {
                 if (tempShown) nm.cancel(RobitNotifications.ID_TEMP)
+                IslandDismissStore.clear(RobitNotifications.ID_TEMP)
                 tempShown = false
                 lastTempSig = ""
             }
@@ -469,6 +471,7 @@ class RobitService : Service() {
                 }
             } else {
                 if (prayerShown) nm.cancel(RobitNotifications.ID_PRAYER)
+                IslandDismissStore.clear(RobitNotifications.ID_PRAYER)
                 prayerShown = false
                 lastPrayerSig = ""
             }

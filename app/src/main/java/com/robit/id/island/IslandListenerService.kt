@@ -270,6 +270,7 @@ class IslandListenerService : NotificationListenerService() {
 
             RobitNotifications.ensureChannels(this)
             mirrorCancelTask?.let { mirrorHandler.removeCallbacks(it) }
+            IslandDismissStore.clear(RobitNotifications.ID_MIRROR)
             lastMirrorKey = sbn.key
 
             val contentPi = n.contentIntent

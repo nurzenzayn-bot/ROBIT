@@ -27,14 +27,78 @@ object IslandPoster {
     private class Entry(var n: Notification, var assertedAt: Long, var lastPost: Long)
 
     private val tracked = HashMap<Int, Entry>()
+    private val lastPayloadById = HashMap<Int, String>()
+    private val firstWhenById = HashMap<Int, Long>()
     private val handler = Handler(Looper.getMainLooper())
     private var watching = false
     private var scheduled = false
 
+    fun forget(id: Int) {
+        synchronized(tracked) {
+            tracked.remove(id)
+            lastPayloadById.remove(id)
+            firstWhenById.remove(id)
+        }
+    }
+
+    private fun payloadSignature(n: Notification): String {
+        val extras = n.extras
+        val param = extras?.getString("miui.focus.param").orEmpty()
+        val title = extras?.getCharSequence(Notification.EXTRA_TITLE)?.toString().orEmpty()
+        val text = extras?.getCharSequence(Notification.EXTRA_TEXT)?.toString().orEmpty()
+        return "$title|$text|$param"
+    }
+
+    private fun ensureRoutineIslandOrder(n: Notification, isUpdate: Boolean) {
+        if (!isUpdate) return
+        val raw = n.extras?.getString("miui.focus.param") ?: return
+        try {
+            val root = JSONObject(raw)
+            val island = root.optJSONObject("param_v2")?.optJSONObject("param_island") ?: return
+            if (island.optBoolean("islandOrder", false)) {
+                island.put("islandOrder", false)
+                n.extras.putString("miui.focus.param", root.toString())
+            }
+        } catch (_: Throwable) { }
+    }
+
     fun post(ctx: Context, id: Int, n: Notification, allowMarquee: Boolean = true) {
         val app = ctx.applicationContext
+        if (IslandDismissStore.isDismissed(id)) return
+
+        val nm = app.getSystemService(NotificationManager::class.java)
+        val currentlyActive = isActive(nm, id)
+
+        // Attach swipe-to-dismiss tracking receiver on every Island notification
+        if (n.deleteIntent == null) {
+            n.deleteIntent = IslandDismissStore.deleteIntent(app, id)
+        }
+
+        // Preserve initial posting timestamp so routine updates never jump/reorder
+        val stableWhen = synchronized(tracked) {
+            if (!currentlyActive || !firstWhenById.containsKey(id)) {
+                val now = System.currentTimeMillis()
+                firstWhenById[id] = now
+                now
+            } else {
+                firstWhenById[id] ?: System.currentTimeMillis()
+            }
+        }
+        n.`when` = stableWhen
+
+        // On routine updates of an already-active Island, do not pull HyperOS focus back
+        ensureRoutineIslandOrder(n, isUpdate = currentlyActive)
+
+        // Skip notify() if payload is identical and notification is still active
+        val sig = payloadSignature(n)
+        val unchanged = synchronized(tracked) {
+            currentlyActive && lastPayloadById[id] == sig
+        }
+        if (unchanged) return
+
         val plan = if (!allowMarquee || bypassOn(app)) null else IslandMarquee.prepare(n)
         if (!allowMarquee) IslandMarquee.stop(id)
+        synchronized(tracked) { lastPayloadById[id] = sig }
         track(id, n)
         send(app, id, n)
         if (allowMarquee) IslandMarquee.begin(app, id, n, plan)
