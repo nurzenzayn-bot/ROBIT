@@ -538,6 +538,46 @@ fun PinnedPreview(prefs: ModulePrefs, rev: Int) {
             }
         }
     }
+    if (RobitNotifications.useHyper(prefs)) {
+        val info = remember(rev, prefs.pinnedInfoMode, prefs.pinnedText, prefs.pinnedText2) {
+            com.robit.id.island.PinnedUtilityActions.expandedInfo(ctx, prefs)
+        }
+        val actions = remember(rev, prefs.pinnedAction1, prefs.pinnedAction2, prefs.pinnedAction3) {
+            com.robit.id.island.PinnedUtilityActions.selected(prefs)
+        }
+        androidx.compose.material3.Surface(
+            modifier = Modifier.fillMaxWidth().padding(top = 10.dp),
+            shape = RoundedCornerShape(24.dp),
+            color = Color(0xFF141519)
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 14.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Column(Modifier.weight(1f).padding(end = 12.dp)) {
+                    Text(info.first, color = Color.White, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold, maxLines = 1)
+                    Text(info.second, color = Color(0xFFA8AAB2), style = MaterialTheme.typography.bodySmall, maxLines = 1)
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                    actions.forEach { act ->
+                        val bg = hexColor(act.bgHex, Color(0xFF3482FF))
+                        Box(
+                            modifier = Modifier.size(34.dp).clip(CircleShape).background(bg),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            androidx.compose.material3.Icon(
+                                painter = androidx.compose.ui.res.painterResource(act.iconRes),
+                                contentDescription = act.label,
+                                tint = Color.White,
+                                modifier = Modifier.size(18.dp)
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
 }
 
 @Composable
@@ -936,6 +976,45 @@ fun PrayerPreview(prefs: ModulePrefs, rev: Int) {
         sub = null,
         accent = accent,
         icon = bmp,
+        progress = null
+    )
+}
+
+@Composable
+fun LyricsPreview(prefs: ModulePrefs, rev: Int) {
+    val accent = Color(0xFFEC4899)
+    val noteTint = Color(0xFFF472B6)
+    var mode by remember { mutableStateOf(0) } // 0 = Frasa Lirik, 1 = Fallback Artis
+    val rightText = if (mode == 0) "di antara cahaya" else "Tulus"
+    PreviewModeChips(listOf("Frasa Lirik", "Fallback Artis"), mode) { mode = it }
+    PillShell(accent) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            androidx.compose.material3.Icon(
+                painter = androidx.compose.ui.res.painterResource(R.drawable.ic_music_note),
+                contentDescription = null,
+                tint = noteTint,
+                modifier = Modifier.size(18.dp)
+            )
+            Spacer(Modifier.width(6.dp))
+            Text("Hati-Hati", color = Color.White, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold, maxLines = 1)
+        }
+        Spacer(Modifier.width(12.dp))
+        Text(
+            rightText,
+            color = Color(0xFFF9A8D4),
+            style = MaterialTheme.typography.labelLarge,
+            fontWeight = FontWeight.Medium,
+            maxLines = 1,
+            overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+            modifier = Modifier.widthIn(max = 150.dp)
+        )
+    }
+    ParkingCard(
+        title = "Hati-Hati di Jalan",
+        content = if (mode == 0) "Per frasa • tanpa cover art" else "Tulus • Lirik tidak tersedia",
+        sub = "LRCLIB • Pure HyperIsland",
+        accent = accent,
+        icon = null,
         progress = null
     )
 }

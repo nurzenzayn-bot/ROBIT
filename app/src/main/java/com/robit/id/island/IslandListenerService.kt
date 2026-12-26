@@ -18,6 +18,9 @@ class IslandListenerService : NotificationListenerService() {
     private val callbacks = HashMap<MediaController, MediaController.Callback>()
     private var lastDownloadKey: String? = null
     private var lastMapsKey: String? = null
+    private var lastMirrorKey: String? = null
+    private val mirrorHandler = android.os.Handler(android.os.Looper.getMainLooper())
+    private var mirrorCancelTask: Runnable? = null
 
     private fun watchMedia() {
         try {
@@ -59,12 +62,18 @@ class IslandListenerService : NotificationListenerService() {
             val cb = object : MediaController.Callback() {
                 override fun onPlaybackStateChanged(state: PlaybackState?) {
                     updateMedia(list)
+                    com.robit.id.lyrics.LyricsController.onPlaybackStateChanged(this@IslandListenerService, c)
+                }
+
+                override fun onMetadataChanged(metadata: android.media.MediaMetadata?) {
+                    com.robit.id.lyrics.LyricsController.onMetadataChanged(this@IslandListenerService, c)
                 }
             }
             c.registerCallback(cb)
             callbacks[c] = cb
         }
         updateMedia(list)
+        com.robit.id.lyrics.LyricsController.onSessionsChanged(this, list)
     }
 
     private fun updateMedia(list: List<MediaController>) {
@@ -114,17 +123,32 @@ class IslandListenerService : NotificationListenerService() {
                 getSystemService(NotificationManager::class.java)?.cancel(RobitNotifications.ID_MAPS)
             } catch (_: Throwable) { }
         }
+        if (sbn.key == lastMirrorKey) {
+            cancelMirror()
+        }
         if (changed) PinnedController.refreshSoon(this, 500L)
     }
 
     override fun onListenerDisconnected() {
         unwatchMedia()
+        com.robit.id.lyrics.LyricsController.clear(this)
+        cancelMirror()
         IslandWatcher.clear()
         CallTracker.end(this)
         HotspotTracker.clear()
         lastDownloadKey = null
         lastMapsKey = null
         PinnedController.refreshSoon(this, 0L)
+    }
+
+    private fun cancelMirror() {
+        mirrorCancelTask?.let { mirrorHandler.removeCallbacks(it) }
+        mirrorCancelTask = null
+        lastMirrorKey = null
+        IslandMarquee.stop(RobitNotifications.ID_MIRROR)
+        try {
+            getSystemService(NotificationManager::class.java)?.cancel(RobitNotifications.ID_MIRROR)
+        } catch (_: Throwable) { }
     }
 
     private fun handleMaps(sbn: StatusBarNotification) {
@@ -238,28 +262,51 @@ class IslandListenerService : NotificationListenerService() {
             } catch (_: Throwable) { sbn.packageName }
 
             val appIconBmp = loadAppIconBitmap(sbn.packageName)
-            val bodyTitle = if (p.mirrorIconOnly) appName else title.ifBlank { appName }
-            val bodySub = if (p.mirrorIconOnly) "Pesan baru" else text.ifBlank { appName }
+            val bodyTitle = if (p.mirrorIconOnly) appName else (PhraseChunker.splitIntoPhrases(title.ifBlank { appName }, 16).firstOrNull() ?: appName)
+            val fullBody = if (p.mirrorIconOnly) "Pesan baru" else text.ifBlank { appName }
+            val phrases = PhraseChunker.splitIntoPhrases(fullBody, maxChars = 20)
+                .ifEmpty { listOf(fullBody.take(20)) }
+            val perPhraseMs = if (phrases.size == 1) 3_000L else 2_000L
+
             RobitNotifications.ensureChannels(this)
-            IslandPoster.post(
-                this,
-                RobitNotifications.ID_MIRROR,
-                RobitNotifications.simpleIsland(
-                    ctx = this,
-                    title = bodyTitle,
-                    subtitle = bodySub,
-                    accentHex = "#22C55E",
-                    progress = null,
-                    contentIntent = n.contentIntent,
-                    iconKind = IslandIcons.Kind.NOTIF,
-                    smallIconRes = com.robit.id.R.drawable.ic_bell_ring,
-                    picKey = RobitNotifications.PIC_MIRROR,
-                    customBitmap = appIconBmp,
-                    business = "robit_mirror",
-                    silent = true,
-                    hideOnLockScreen = true
-                )
-            )
+            mirrorCancelTask?.let { mirrorHandler.removeCallbacks(it) }
+            lastMirrorKey = sbn.key
+
+            val contentPi = n.contentIntent
+            val showTask = object : Runnable {
+                var idx = 0
+                override fun run() {
+                    if (lastMirrorKey != sbn.key) return
+                    if (idx >= phrases.size) {
+                        cancelMirror()
+                        return
+                    }
+                    val remainingMs = ((phrases.size - idx) * perPhraseMs).coerceAtLeast(1_500L)
+                    val mirrorNotif = RobitNotifications.simpleIsland(
+                        ctx = this@IslandListenerService,
+                        title = bodyTitle,
+                        subtitle = phrases[idx],
+                        accentHex = "#22C55E",
+                        progress = null,
+                        contentIntent = contentPi,
+                        iconKind = IslandIcons.Kind.NOTIF,
+                        smallIconRes = com.robit.id.R.drawable.ic_bell_ring,
+                        picKey = RobitNotifications.PIC_MIRROR,
+                        customBitmap = appIconBmp,
+                        business = "robit_mirror",
+                        silent = true,
+                        hideOnLockScreen = true,
+                        transientAutoDismiss = true,
+                        explicitTimeoutMs = remainingMs
+                    )
+                    IslandPoster.post(this@IslandListenerService, RobitNotifications.ID_MIRROR, mirrorNotif, allowMarquee = false)
+                    idx++
+                    mirrorHandler.postDelayed(this, perPhraseMs)
+                }
+            }
+            mirrorCancelTask = showTask
+            // Immediately display the first phrase
+            showTask.run()
         } catch (e: Throwable) {
             CrashLog.append(this, "listener.mirror", e)
         }
