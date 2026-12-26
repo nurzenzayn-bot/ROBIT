@@ -257,6 +257,7 @@ class ConnectivityMonitor(context: Context) {
                     pendingHotspotOff = null
                     if (lastHotspot == true) return
                     lastHotspot = true
+                    IslandDismissStore.clear(RobitNotifications.ID_HOTSPOT)
                     handler.removeCallbacks(hotspotTask)
                     hotspotBaseBytes = readMobileOrTotalBytes()
                     lastHotspotDetail = null
@@ -588,11 +589,15 @@ class ConnectivityMonitor(context: Context) {
 
     private fun post(kind: ConnKind, on: Boolean, detail: String?, p: ModulePrefs) {
         val nm = ctx.getSystemService(NotificationManager::class.java)
+        IslandDismissStore.clear(RobitNotifications.ID_CONN)
         if (p.islandMode != "tepi") {
             IslandPoster.post(ctx, RobitNotifications.ID_CONN, RobitNotifications.connectivity(ctx, kind, on, detail, p))
         }
         cancelTask?.let { handler.removeCallbacks(it) }
-        val task = Runnable { try { nm.cancel(RobitNotifications.ID_CONN) } catch (e: Throwable) { } }
+        val task = Runnable {
+            try { nm.cancel(RobitNotifications.ID_CONN) } catch (e: Throwable) { }
+            PinnedController.refreshSoon(ctx, 200L)
+        }
         cancelTask = task
         val hold = RobitNotifications.connDurationMs(kind, on, detail, p) + 400L
         activeUntil = SystemClock.elapsedRealtime() + hold + 300L

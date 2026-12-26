@@ -25,12 +25,14 @@ object PinnedController {
         try {
             val p = ModulePrefs(app)
             val nm = app.getSystemService(NotificationManager::class.java)
+            val hiddenByOther = p.pinnedAutoHide && (ConnectivityMonitor.showing() || IslandWatcher.active)
+            val dismissed = IslandDismissStore.isDismissed(RobitNotifications.ID_PINNED)
             val want = p.pinnedEnabled &&
                 RobitNotifications.useHyper(p) &&
-                !ConnectivityMonitor.showing() &&
-                !IslandWatcher.active
+                !hiddenByOther &&
+                !dismissed
             if (!want) {
-                if (shown) nm.cancel(RobitNotifications.ID_PINNED)
+                if (shown && !dismissed) nm.cancel(RobitNotifications.ID_PINNED)
                 forget()
                 return
             }

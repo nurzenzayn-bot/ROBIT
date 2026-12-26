@@ -835,13 +835,26 @@ fun PinnedPage(
 
         GroupLabel("Behavior")
         Group {
-            RowItem(
-                icon = R.drawable.ic_lock,
-                title = "Hide when other islands show",
-                subtitle = if (granted) "Active" else "Needs notification access",
-                onClick = { Haptics.tick(view); CallAccess.openSettings(ctx) }
-            ) {
-                Text(if (granted) "Manage" else "Allow", color = MaterialTheme.colorScheme.primary)
+            ToggleRow(
+                "Hide when other islands show",
+                "Off by default — HyperOS shows higher-priority islands above Pinned Island automatically",
+                { prefs.pinnedAutoHide },
+                { prefs.pinnedAutoHide = it },
+                {
+                    if (!prefs.pinnedAutoHide) com.robit.id.island.IslandDismissStore.clear(RobitNotifications.ID_PINNED)
+                    bump()
+                }
+            )
+            if (prefs.pinnedAutoHide) {
+                RowDivider()
+                RowItem(
+                    icon = R.drawable.ic_lock,
+                    title = "Notification access",
+                    subtitle = if (granted) "Active" else "Needs notification access",
+                    onClick = { Haptics.tick(view); CallAccess.openSettings(ctx) }
+                ) {
+                    Text(if (granted) "Manage" else "Allow", color = MaterialTheme.colorScheme.primary)
+                }
             }
         }
 

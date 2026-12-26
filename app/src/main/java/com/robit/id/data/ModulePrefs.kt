@@ -187,6 +187,7 @@ class ModulePrefs(ctx: Context) {
     var pinnedAction2: String by str("pinnedAction2", "torch")
     var pinnedAction3: String by str("pinnedAction3", "ringer")
     var pinnedInfoMode: String by str("pinnedInfoMode", "custom") // "custom" | "prayer" | "battery" | "music"
+    var pinnedAutoHide: Boolean by bool("pinnedAutoHide", false)
     var lyricsEnabled: Boolean by bool("lyricsEnabled", false)
 
     var updateCheck: Boolean by bool("updateCheck", true)

@@ -155,6 +155,7 @@ object LyricsController {
         val key = LyricsClient.cacheKey(artist, title)
         if (key != currentTrackKey) {
             currentTrackKey = key
+            com.robit.id.island.IslandDismissStore.clear(RobitNotifications.ID_LYRICS)
             currentTitle = title.trim()
             currentArtist = artist.trim()
             currentDurationMs = durationMs
