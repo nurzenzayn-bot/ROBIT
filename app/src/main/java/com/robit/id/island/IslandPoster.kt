@@ -64,15 +64,9 @@ object IslandPoster {
 
     fun post(ctx: Context, id: Int, n: Notification, allowMarquee: Boolean = true) {
         val app = ctx.applicationContext
-        if (IslandDismissStore.isDismissed(id)) return
 
         val nm = app.getSystemService(NotificationManager::class.java)
         val currentlyActive = isActive(nm, id)
-
-        // Attach swipe-to-dismiss tracking receiver on every Island notification
-        if (n.deleteIntent == null) {
-            n.deleteIntent = IslandDismissStore.deleteIntent(app, id)
-        }
 
         // Preserve initial posting timestamp so routine updates never jump/reorder
         val stableWhen = synchronized(tracked) {
