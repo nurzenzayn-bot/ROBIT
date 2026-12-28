@@ -78,6 +78,7 @@ object Id {
         "Island padding" to "Padding island",
         "Size" to "Ukuran",
         "Hide when other islands show" to "Sembunyikan saat island lain muncul",
+        "Off by default — HyperOS shows higher-priority islands above Pinned Island automatically" to "Mati secara bawaan — HyperOS otomatis menampilkan island berprioritas lebih tinggi di atas Pinned Island",
         "Active" to "Aktif",
         "Shown next to the icon on the island" to "Ditampilkan di sebelah ikon pada island",
         "Clear log" to "Hapus log",
