@@ -673,7 +673,11 @@ fun PinnedPage(
     val ctx = LocalContext.current
     val view = LocalView.current
     var rev by remember { mutableStateOf(0) }
-    val bump: () -> Unit = { rev++; onChanged() }
+    val bump: () -> Unit = {
+        rev++
+        onChanged()
+        com.robit.id.island.PinnedController.refreshSoon(ctx, 100L)
+    }
     val wallpaper = rememberWallpaper()
     val hyper = RobitNotifications.useHyper(prefs)
     var iconMode by remember {
@@ -900,7 +904,8 @@ fun PinnedPage(
                     if (slotIdx > 0) RowDivider()
                     var expanded by remember { mutableStateOf(false) }
                     val (getter, setter) = slotValues[slotIdx]
-                    val current = com.robit.id.island.PinnedUtilityActions.find(getter())
+                    var currentId by remember(slotIdx) { mutableStateOf(getter()) }
+                    val current = com.robit.id.island.PinnedUtilityActions.find(currentId)
                     RowItem(
                         icon = current.iconRes,
                         title = slotTitle,
@@ -915,6 +920,7 @@ fun PinnedPage(
                                 androidx.compose.material3.DropdownMenuItem(
                                     text = { Text(act.label) },
                                     onClick = {
+                                        currentId = act.id
                                         setter(act.id)
                                         expanded = false
                                         bump()
